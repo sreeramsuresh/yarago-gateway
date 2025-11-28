@@ -1,0 +1,207 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: API-GATEWAY
+
+  cloud:
+    gateway:
+      routes:
+        # Auth Service Routes (Public - No JWT required)
+        - id: auth-login
+          uri: lb://AUTH-SERVICE
+          predicates:
+            - Path=/api/v1/auth/login
+            - Method=POST
+          filters:
+            - name: RequestLoggingFilter
+
+        - id: auth-register
+          uri: lb://AUTH-SERVICE
+          predicates:
+            - Path=/api/v1/auth/register
+            - Method=POST
+          filters:
+            - name: RequestLoggingFilter
+
+        - id: auth-refresh
+          uri: lb://AUTH-SERVICE
+          predicates:
+            - Path=/api/v1/auth/refresh
+            - Method=POST
+          filters:
+            - name: RequestLoggingFilter
+
+        # Auth Service Routes (Protected)
+        - id: auth-service
+          uri: lb://AUTH-SERVICE
+          predicates:
+            - Path=/api/v1/auth/**
+          filters:
+            - name: JwtAuthenticationFilter
+            - name: RequestLoggingFilter
+
+        # Patient Service Routes
+        - id: patient-service
+          uri: lb://PATIENT-SERVICE
+          predicates:
+            - Path=/api/v1/patients/**
+          filters:
+            - name: JwtAuthenticationFilter
+            - name: RequestLoggingFilter
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 100
+                redis-rate-limiter.burstCapacity: 200
+
+        # Appointment Service Routes
+        - id: appointment-service
+          uri: lb://APPOINTMENT-SERVICE
+          predicates:
+            - Path=/api/v1/appointments/**,/api/v1/consultants/**,/api/v1/departments/**
+          filters:
+            - name: JwtAuthenticationFilter
+            - name: RequestLoggingFilter
+
+        # Consultation Service Routes
+        - id: consultation-optometry
+          uri: lb://CONSULTATION-SERVICE
+          predicates:
+            - Path=/api/v1/optometry/**
+          filters:
+            - name: JwtAuthenticationFilter
+            - name: RequestLoggingFilter
+            - RewritePath=/api/v1/(?<segment>.*), /consultation-service/api/v1/${segment}
+
+        - id: consultation-service
+          uri: lb://CONSULTATION-SERVICE
+          predicates:
+            - Path=/api/v1/consultations/**,/api/v1/prescriptions/**
+          filters:
+            - name: JwtAuthenticationFilter
+            - name: RequestLoggingFilter
+            - RewritePath=/api/v1/(?<segment>.*), /consultation-service/api/v1/${segment}
+
+        # Billing Service Routes
+        - id: billing-service
+          uri: lb://BILLING-SERVICE
+          predicates:
+            - Path=/api/v1/bills/**,/api/v1/payments/**,/api/v1/services/**,/api/v1/reports/**
+          filters:
+            - name: JwtAuthenticationFilter
+            - name: RequestLoggingFilter
+            - RewritePath=/api/v1/(?<segment>.*), /billing-service/api/v1/${segment}
+
+        # Notification Service Routes
+        - id: notification-service
+          uri: lb://NOTIFICATION-SERVICE
+          predicates:
+            - Path=/api/v1/notifications/**,/api/v1/templates/**
+          filters:
+            - name: JwtAuthenticationFilter
+            - name: RequestLoggingFilter
+
+        # WebSocket Route for Notifications
+        - id: notification-websocket
+          uri: lb://NOTIFICATION-SERVICE
+          predicates:
+            - Path=/ws/notifications/**
+          filters:
+            - name: RequestLoggingFilter
+
+      default-filters:
+        - DedupeResponseHeader=Access-Control-Allow-Credentials Access-Control-Allow-Origin
+        - AddResponseHeader=X-Gateway-Version, 1.0.0
+
+      globalcors:
+        corsConfigurations:
+          '[/**]':
+            allowedOrigins:
+              - http://localhost:3000
+              - http://localhost:5173
+              - http://localhost:8080
+            allowedMethods:
+              - GET
+              - POST
+              - PUT
+              - PATCH
+              - DELETE
+              - OPTIONS
+            allowedHeaders: "*"
+            allowCredentials: true
+            maxAge: 3600
+
+  # Redis Configuration (for rate limiting and session)
+  redis:
+    host: 13.204.19.175
+    port: 6379
+    password:
+    timeout: 2000ms
+    lettuce:
+      pool:
+        max-active: 20
+        max-idle: 10
+        min-idle: 5
+
+# Eureka Client Configuration
+eureka:
+  client:
+    service-url:
+      defaultZone: http://eureka:yarago2025@localhost:8761/eureka/
+    register-with-eureka: true
+    fetch-registry: true
+  instance:
+    hostname: localhost
+    prefer-ip-address: true
+    lease-renewal-interval-in-seconds: 30
+    lease-expiration-duration-in-seconds: 90
+
+# JWT Configuration
+jwt:
+  secret: 31de758710d83cab9c078b7aa62a9e91f03af06cc376be7073280e87a7ba3e5d21b63a5f4894f9ee86e799f1c2458ebd5a5b273ff0d7d5423349a78befd22437
+  refresh-secret: c6061ab3027a6bc7fc01c77f7e7a05ec68ba7da15f63998b7acf4cc476966d70f6612837f562ff2c655082fbfc8b0787097aa311301eec0e05f8f2fddf1761f8
+  expiration: 86400000 # 24 hours
+
+# Rate Limiting Configuration
+rate-limit:
+  enabled: true
+  default-requests-per-minute: 100
+  burst-capacity: 200
+
+# Circuit Breaker Configuration
+resilience4j:
+  circuitbreaker:
+    instances:
+      default:
+        slidingWindowSize: 10
+        permittedNumberOfCallsInHalfOpenState: 3
+        waitDurationInOpenState: 10s
+        failureRateThreshold: 50
+        slowCallRateThreshold: 50
+        slowCallDurationThreshold: 2s
+
+# Actuator Configuration
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,gateway,routes,filters
+  endpoint:
+    health:
+      show-details: always
+    gateway:
+      enabled: true
+
+# Logging Configuration
+logging:
+  level:
+    root: INFO
+    org.springframework.cloud.gateway: DEBUG
+    com.yarago.gateway: DEBUG
+    org.springframework.web: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: logs/gateway.log
