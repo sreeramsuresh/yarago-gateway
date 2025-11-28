@@ -119,6 +119,7 @@ spring:
           '[/**]':
             allowedOrigins:
               - http://localhost:3000
+              - http://localhost:3080
               - http://localhost:5173
               - http://localhost:8080
             allowedMethods:
@@ -133,26 +134,27 @@ spring:
             maxAge: 3600
 
   # Redis Configuration (for rate limiting and session)
-  redis:
-    host: 13.204.19.175
-    port: 6379
-    password:
-    timeout: 2000ms
-    lettuce:
-      pool:
-        max-active: 20
-        max-idle: 10
-        min-idle: 5
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+      password: ${SPRING_DATA_REDIS_PASSWORD:}
+      timeout: 2000ms
+      lettuce:
+        pool:
+          max-active: 20
+          max-idle: 10
+          min-idle: 5
 
 # Eureka Client Configuration
 eureka:
   client:
     service-url:
-      defaultZone: http://eureka:yarago2025@localhost:8761/eureka/
+      defaultZone: ${EUREKA_CLIENT_SERVICEURL_DEFAULTZONE:http://eureka:yarago2025@localhost:8761/eureka/}
     register-with-eureka: true
     fetch-registry: true
   instance:
-    hostname: localhost
+    hostname: ${EUREKA_INSTANCE_HOSTNAME:localhost}
     prefer-ip-address: true
     lease-renewal-interval-in-seconds: 30
     lease-expiration-duration-in-seconds: 90
