@@ -55,6 +55,33 @@ spring:
                 redis-rate-limiter.replenishRate: 100
                 redis-rate-limiter.burstCapacity: 200
 
+        # IPD (Inpatient Department) Routes - Ward Management
+        - id: ipd-wards
+          uri: lb://PATIENT-SERVICE
+          predicates:
+            - Path=/api/v1/wards/**
+          filters:
+            - name: JwtAuthenticationFilter
+            - name: RequestLoggingFilter
+
+        # IPD (Inpatient Department) Routes - Bed Management
+        - id: ipd-beds
+          uri: lb://PATIENT-SERVICE
+          predicates:
+            - Path=/api/v1/beds/**
+          filters:
+            - name: JwtAuthenticationFilter
+            - name: RequestLoggingFilter
+
+        # IPD (Inpatient Department) Routes - Admission Management
+        - id: ipd-admissions
+          uri: lb://PATIENT-SERVICE
+          predicates:
+            - Path=/api/v1/admissions/**
+          filters:
+            - name: JwtAuthenticationFilter
+            - name: RequestLoggingFilter
+
         # Appointment Service Routes
         - id: appointment-service
           uri: lb://APPOINTMENT-SERVICE
@@ -77,7 +104,7 @@ spring:
         - id: consultation-service
           uri: lb://CONSULTATION-SERVICE
           predicates:
-            - Path=/api/v1/consultations/**,/api/v1/prescriptions/**
+            - Path=/api/v1/consultations/**,/api/v1/prescriptions/**,/api/v1/drugs/**
           filters:
             - name: JwtAuthenticationFilter
             - name: RequestLoggingFilter
